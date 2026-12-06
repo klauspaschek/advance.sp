@@ -1134,7 +1134,7 @@ Goal (user, 2026-12-06): with HDMI connected, Settings → Sound keeps the check
 
 Cause: every frame `Session::update` calls `App::bluetooth_state`, which passes the headset monitor's address to `Manager::observe_output`; with no headset that is None, which sets the page's output to "speaker". For a present USB device the session re-applies the real route right after, but it skipped the HDMI route (`selected` excludes it), so the TV row was marked for one frame only. Audio itself follows the route file, so the sound was right.
 
-Fix (branch `fix/tv-sound-checkmark`): the session also re-applies the route when on a TV and the route file holds the HDMI route. Test `crates/slot/tests/tv_sound.rs` (own process: it points SLOT_AUDIO_ROUTE at a temp file; added to release.yml's slot test list) reproduces the symptom without the fix. Local: slot lib/app/audio/sleep/tv_sound/sound_menu_style/in_game_menu pass; device check passes. Pending: device check on the TV.
+Fix (branch `fix/tv-sound-checkmark`): the session also re-applies the route when on a TV and the route file holds the HDMI route. Test `crates/slot/tests/tv_sound.rs` (own process: it points SLOT_AUDIO_ROUTE at a temp file; added to release.yml's slot test list) reproduces the symptom without the fix. Local: slot lib/app/audio/sleep/tv_sound/sound_menu_style/in_game_menu pass; device check passes. Merged as PR #20 (8483549) and released: https://github.com/klauspaschek/advance.sp/releases/tag/build-2026.12.06-8483549 (branch build 47691682297 and main checks green; SHA256SUMS checked). Pending: device check on the TV.
 
 ## Idea, not started: widescreen overworld for Pokémon Emerald on the TV — 2026-12-06
 
