@@ -28,11 +28,11 @@ The board now reports its motion as a USB device without buttons. Nothing else i
 
 1. Plug the board in. It can go in any way round: the next step measures how it sits.
 2. Open **Settings → Gameplay → Tilt sensor**. The row says **Set up**. (The row only appears while the board is plugged in, or while a tilt game runs without it.)
-3. Press **A**. The row says **Hold level**: hold the handheld roughly level and still for a second.
+3. Press **A**. The row says **Hold still**: hold the handheld the way you play, still, for a second.
 4. The row says **Tilt right**: tilt the handheld to the right, like turning a steering wheel clockwise, by about 30–45°, and hold it there for a moment.
 5. The row says **Ready**. The result is kept in `Config/motion.txt` and used from then on.
 
-**Hold level** takes the handheld's side-to-side position at that moment as straight, so keep the screen level left to right; tilting it towards you or away does not matter. If a game keeps drifting to one side, set it up again (press A while the row says Ready).
+How you hold the handheld during the set-up does not matter: with the board lying parallel to the base (as on a U-shaped adapter), advance.sp takes "up" from the board itself and the hinge from the way you tilted, so a slightly crooked hold builds in no lean. (A board at some other angle, such as on a cable, takes the still pose as straight instead: then keep the screen level left to right during **Hold still**.)
 
 If a step takes longer than 45 seconds, the row says **Try again** and the earlier setting stays. Press A again to start over; pressing A while it is waiting cancels. Set it up again whenever you mount the board differently.
 

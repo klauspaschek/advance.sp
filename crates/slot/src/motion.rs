@@ -12,11 +12,14 @@
 //! the player steers with: level and across the hinge, towards the player.
 //!
 //! Mounting: where the board's axes point on the handheld depends on how it is plugged in, so
-//! it is measured once (Gameplay → Tilt sensor): hold the handheld level and still (that is
-//! "up"; roughly is enough), then tilt it to the right (that is "right": the line the tilt turns
-//! around is found exactly even if "level" was a few degrees off). Until then a board hanging
-//! upside down under the base is assumed. The board under the base keeps the handheld from
-//! lying on a table, so it is held by hand.
+//! it is measured once (Gameplay → Tilt sensor): hold the handheld still, then tilt it to the
+//! right. A board lying parallel to the base (on a U-shaped adapter) has its own Z along the
+//! handheld's, so holding still only tells which face is up, and the hinge is the line
+//! across that and the axis the tilt turned around (measured by the gyro). Neither depends on
+//! how the handheld was held, so a slightly rolled "level" builds in no offset. A board at
+//! some other angle falls back to taking the still pose as level. Until set up, a board
+//! hanging upside down under the base is assumed. The board under the base keeps the handheld
+//! from lying on a table, so it is held by hand.
 
 use std::fs::File;
 use std::io::Read;
@@ -49,6 +52,13 @@ const SEEED_VENDOR: &str = "2886";
 /// Calibration: how long the handheld must lie still, and be held tilted, at 125 reports/s.
 const FLAT_SAMPLES: u32 = 100;
 const TILT_SAMPLES: u32 = 40;
+/// A board whose Z is within 60° of gravity while held still lies parallel to the base.
+const PARALLEL_COS: f32 = 0.5;
+/// Gyro readings above this (°/s) count as turning towards the right tilt.
+const TURNING_DPS: f32 = 5.0;
+/// The turn the gyro must have seen (°/s summed over reports, about 125 a second: 10°) to
+/// tell the axis.
+const TURN_SEEN: f32 = 10.0 * 125.0;
 const CALIBRATION_TIMEOUT: Duration = Duration::from_secs(45);
 const FAILED_SHOWN: Duration = Duration::from_secs(5);
 
@@ -61,7 +71,7 @@ pub enum MotionStatus {
     /// A sensor works with a measured mounting.
     Ready,
     /// Setting up: waiting for the handheld to be held level and still.
-    HoldLevel,
+    HoldStill,
     /// Setting up: waiting for the handheld to be held tilted to the right.
     TiltRight,
     /// Setting up did not finish in time; the earlier mounting is kept.
@@ -78,7 +88,7 @@ impl MotionStatus {
             MotionStatus::Missing,
             MotionStatus::Unset,
             MotionStatus::Ready,
-            MotionStatus::HoldLevel,
+            MotionStatus::HoldStill,
             MotionStatus::TiltRight,
             MotionStatus::Failed,
         ]
@@ -88,7 +98,7 @@ impl MotionStatus {
     }
 
     pub fn calibrating(self) -> bool {
-        matches!(self, MotionStatus::HoldLevel | MotionStatus::TiltRight)
+        matches!(self, MotionStatus::HoldStill | MotionStatus::TiltRight)
     }
 }
 
@@ -154,7 +164,7 @@ impl MotionSensor {
         MotionStatus::from_code(self.0.status.load(Ordering::Acquire))
     }
 
-    /// Set the mounting up: hold level, then tilt right. Again while setting up cancels it.
+    /// Set the mounting up: hold still, then tilt right. Again while setting up cancels it.
     pub fn calibrate(&self) {
         if self.status().calibrating() {
             self.0.cancel.store(true, Ordering::Release);
@@ -248,6 +258,36 @@ impl Mounting {
         Some(Mounting { up, right })
     }
 
+    /// From the set-up: `level` and `tilted` are the directions of gravity (board axes) held
+    /// still and tilted right, `turn` the gyro summed while turning from one to the other.
+    pub fn from_setup(level: [f32; 3], tilted: [f32; 3], turn: [f32; 3]) -> Option<Mounting> {
+        let level = unit(level)?;
+        let tilted = unit(tilted)?;
+        // Tipping the right edge down moves "up" towards the left.
+        let rough_right = scale(sub(tilted, scale(level, dot(tilted, level))), -1.0);
+        if level[2].abs() < PARALLEL_COS {
+            return Mounting::new(level, rough_right);
+        }
+        let up = [0.0, 0.0, level[2].signum()];
+        // The tilt turns around a line in the handheld's Y-Z plane (towards the player, at
+        // whatever angle the base is held), so it and up span that plane and their cross is
+        // the hinge. Without a usable gyro, the line both gravity directions turn around.
+        let axis = if norm(turn) >= TURN_SEEN {
+            unit(turn)
+        } else {
+            unit(cross(level, tilted))
+        };
+        let hinge = axis
+            .and_then(|axis| unit(cross(up, axis)))
+            .filter(|hinge| dot(*hinge, rough_right).abs() > 0.5);
+        let right = match hinge {
+            Some(h) if dot(h, rough_right) < 0.0 => scale(h, -1.0),
+            Some(h) => h,
+            None => rough_right,
+        };
+        Mounting::new(up, right)
+    }
+
     /// A board-axis vector in the handheld's axes.
     pub fn apply(&self, v: [f32; 3]) -> [f32; 3] {
         let forward = cross(self.up, self.right);
@@ -310,6 +350,11 @@ impl Tracker {
         }
     }
 
+    /// A board gyro reading with the learned resting offset taken off.
+    pub fn steady(&self, gyro_dps: [f32; 3]) -> [f32; 3] {
+        sub(gyro_dps, self.bias)
+    }
+
     /// One report: board acceleration in g and rotation in °/s. Returns the handheld's
     /// acceleration in m/s² and rotation in rad/s (X, Y, and Z around the steering axis).
     pub fn update(&mut self, accel_g: [f32; 3], gyro_dps: [f32; 3]) -> ([f32; 3], [f32; 3]) {
@@ -346,12 +391,13 @@ impl Tracker {
 
 #[derive(Debug)]
 pub enum Step {
-    HoldLevel {
+    HoldStill {
         sum: [f32; 3],
         count: u32,
     },
     TiltRight {
-        up: [f32; 3],
+        level: [f32; 3],
+        turn: [f32; 3],
         sum: [f32; 3],
         count: u32,
     },
@@ -364,7 +410,7 @@ pub enum Outcome {
 
 impl Step {
     pub fn start() -> Step {
-        Step::HoldLevel {
+        Step::HoldStill {
             sum: [0.0; 3],
             count: 0,
         }
@@ -372,16 +418,16 @@ impl Step {
 
     pub fn status(&self) -> MotionStatus {
         match self {
-            Step::HoldLevel { .. } => MotionStatus::HoldLevel,
+            Step::HoldStill { .. } => MotionStatus::HoldStill,
             Step::TiltRight { .. } => MotionStatus::TiltRight,
         }
     }
 
-    /// One report in board axes (g, °/s).
+    /// One report in board axes (g, °/s, the gyro's resting offset taken off).
     pub fn feed(&mut self, accel_g: [f32; 3], gyro_dps: [f32; 3]) -> Outcome {
         let turning = norm(gyro_dps);
         match self {
-            Step::HoldLevel { sum, count } => {
+            Step::HoldStill { sum, count } => {
                 let still = (norm(accel_g) - 1.0).abs() < 0.08 && turning < 8.0;
                 if !still {
                     *sum = [0.0; 3];
@@ -391,9 +437,10 @@ impl Step {
                 *sum = add(*sum, accel_g);
                 *count += 1;
                 if *count >= FLAT_SAMPLES {
-                    if let Some(up) = unit(*sum) {
+                    if let Some(level) = unit(*sum) {
                         *self = Step::TiltRight {
-                            up,
+                            level,
+                            turn: [0.0; 3],
                             sum: [0.0; 3],
                             count: 0,
                         };
@@ -401,22 +448,28 @@ impl Step {
                 }
                 Outcome::Waiting
             }
-            Step::TiltRight { up, sum, count } => {
+            Step::TiltRight {
+                level,
+                turn,
+                sum,
+                count,
+            } => {
+                if turning > TURNING_DPS {
+                    *turn = add(*turn, gyro_dps);
+                }
                 let Some(now) = unit(accel_g) else {
                     return Outcome::Waiting;
                 };
-                let angle = dot(now, *up).clamp(-1.0, 1.0).acos().to_degrees();
+                let angle = dot(now, *level).clamp(-1.0, 1.0).acos().to_degrees();
                 if !(20.0..=80.0).contains(&angle) || turning > 25.0 {
                     *sum = [0.0; 3];
                     *count = 0;
                     return Outcome::Waiting;
                 }
-                // Tipping the right edge down moves "up" towards the left.
-                let sideways = sub(now, scale(*up, dot(now, *up)));
-                *sum = add(*sum, sideways);
+                *sum = add(*sum, now);
                 *count += 1;
                 if *count >= TILT_SAMPLES {
-                    if let Some(m) = Mounting::new(*up, scale(*sum, -1.0)) {
+                    if let Some(m) = Mounting::from_setup(*level, *sum, *turn) {
                         return Outcome::Done(m);
                     }
                 }
@@ -506,7 +559,7 @@ impl Reader {
                     *failed_at.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 }
                 if let Some((s, started)) = step.as_mut() {
-                    match s.feed(accel, gyro) {
+                    match s.feed(accel, tracker.steady(gyro)) {
                         Outcome::Done(m) => {
                             if let Err(e) = m.save(&self.config) {
                                 eprintln!("advance: motion: saving {}: {e}", self.config.display());
@@ -659,7 +712,7 @@ mod tests {
         // The board's X along the handheld's Y, its Y along X, its Z down (upside down).
         let rot = [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]];
         let mut step = Step::start();
-        assert_eq!(step.status(), MotionStatus::HoldLevel);
+        assert_eq!(step.status(), MotionStatus::HoldStill);
         for _ in 0..FLAT_SAMPLES {
             assert!(matches!(
                 step.feed(on_board(rot, [0.0, 0.0, 1.0]), [0.5, -0.3, 0.2]),
@@ -689,6 +742,114 @@ mod tests {
         }
     }
 
+    /// The handheld held with its base pitched `pitch`° (positive: screen turned towards the
+    /// player) and rolled `roll`° to the right (right edge down): rows of its orientation in
+    /// the room (x right, y away from the player, z up).
+    fn held(pitch: f32, roll: f32) -> [[f32; 3]; 3] {
+        let (sp, cp) = pitch.to_radians().sin_cos();
+        let (sr, cr) = roll.to_radians().sin_cos();
+        let rx = [[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]];
+        let ry = [[cr, 0.0, sr], [0.0, 1.0, 0.0], [-sr, 0.0, cr]];
+        let col = |m: [[f32; 3]; 3], j: usize| [m[0][j], m[1][j], m[2][j]];
+        ry.map(|row| [0, 1, 2].map(|j| dot(row, col(rx, j))))
+    }
+
+    /// Gravity (what the accelerometer reads) in the handheld's axes.
+    fn gravity(pitch: f32, roll: f32) -> [f32; 3] {
+        held(pitch, roll)[2]
+    }
+
+    /// Set up with the board turned by `board`: hold still at `pitch`/`roll`, then tilt right by
+    /// `by`° around the line towards the player, turning at 90°/s, and hold there.
+    fn set_up(board: [[f32; 3]; 3], pitch: f32, roll: f32, by: f32) -> Mounting {
+        let mut step = Step::start();
+        for _ in 0..FLAT_SAMPLES {
+            step.feed(on_board(board, gravity(pitch, roll)), [0.0; 3]);
+        }
+        assert_eq!(step.status(), MotionStatus::TiltRight);
+        let per_report = 90.0 / 125.0;
+        let mut angle = roll;
+        while angle < roll + by {
+            angle += per_report;
+            // Turning about the room's y axis, seen in the handheld's axes.
+            let spin = scale(held(pitch, angle)[1], 90.0);
+            assert!(matches!(
+                step.feed(
+                    on_board(board, gravity(pitch, angle)),
+                    on_board(board, spin)
+                ),
+                Outcome::Waiting
+            ));
+        }
+        for _ in 0..TILT_SAMPLES {
+            if let Outcome::Done(m) = step.feed(on_board(board, gravity(pitch, angle)), [0.0; 3]) {
+                return m;
+            }
+        }
+        panic!("not set up after holding the tilt");
+    }
+
+    /// Upside down under the base, twisted 30° in its plane: the U-shaped adapter.
+    const UNDER_THE_BASE: [[f32; 3]; 3] = [
+        [0.866_025_4, 0.5, 0.0],
+        [0.5, -0.866_025_4, 0.0],
+        [0.0, 0.0, -1.0],
+    ];
+
+    #[test]
+    fn a_rolled_or_pitched_hold_builds_in_no_offset() {
+        for (pitch, roll) in [(25.0, 8.0), (40.0, -10.0), (-15.0, 5.0), (0.0, 0.0)] {
+            let m = set_up(UNDER_THE_BASE, pitch, roll, 35.0);
+            // Straight side to side reads as straight, at any base angle.
+            for play_pitch in [0.0, 20.0, 45.0] {
+                let x = m.apply(on_board(UNDER_THE_BASE, gravity(play_pitch, 0.0)))[0];
+                assert!(
+                    x.abs() < 0.01,
+                    "set up at {pitch}/{roll}, held at {play_pitch}: {x}"
+                );
+                let x = m.apply(on_board(UNDER_THE_BASE, gravity(play_pitch, 20.0)))[0];
+                let want = -(20f32.to_radians().sin());
+                assert!(
+                    (x - want).abs() < 0.01,
+                    "{pitch}/{roll} at {play_pitch}: {x}"
+                );
+            }
+            // The handheld's axes come out exactly.
+            let up = m.apply(on_board(UNDER_THE_BASE, [0.0, 0.0, 1.0]));
+            assert!(close(up, [0.0, 0.0, 1.0], 1e-4), "{up:?}");
+        }
+    }
+
+    #[test]
+    fn without_a_gyro_turn_the_tilt_alone_finds_the_hinge() {
+        let mut step = Step::start();
+        for _ in 0..FLAT_SAMPLES {
+            step.feed(on_board(UNDER_THE_BASE, gravity(30.0, 6.0)), [0.0; 3]);
+        }
+        let mut done = None;
+        for _ in 0..TILT_SAMPLES {
+            if let Outcome::Done(m) =
+                step.feed(on_board(UNDER_THE_BASE, gravity(30.0, 41.0)), [0.0; 3])
+            {
+                done = Some(m);
+            }
+        }
+        let m = done.expect("set up");
+        let x = m.apply(on_board(UNDER_THE_BASE, gravity(30.0, 0.0)))[0];
+        assert!(x.abs() < 0.01, "{x}");
+    }
+
+    #[test]
+    fn a_board_at_another_angle_takes_the_still_pose_as_level() {
+        // Standing on its edge across the base: its Z points towards the player.
+        let board = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]];
+        let m = set_up(board, 0.0, 0.0, 35.0);
+        for v in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
+            let got = m.apply(on_board(board, v));
+            assert!(close(got, v, 1e-3), "{v:?} -> {got:?}");
+        }
+    }
+
     #[test]
     fn moving_while_lying_flat_starts_the_count_again() {
         let mut step = Step::start();
@@ -699,7 +860,7 @@ mod tests {
         for _ in 0..FLAT_SAMPLES - 1 {
             step.feed([0.0, 0.0, 1.0], [0.0; 3]);
         }
-        assert_eq!(step.status(), MotionStatus::HoldLevel);
+        assert_eq!(step.status(), MotionStatus::HoldStill);
         step.feed([0.0, 0.0, 1.0], [0.0; 3]);
         assert_eq!(step.status(), MotionStatus::TiltRight);
     }

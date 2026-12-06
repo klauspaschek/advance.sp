@@ -884,7 +884,7 @@ pub enum QuickValue {
     /// Tilt sensor: plugged in, its mounting not measured yet.
     TiltSetUp,
     TiltReady,
-    TiltHoldLevel,
+    TiltHoldStill,
     TiltRight,
     TiltFailed,
 }
@@ -963,7 +963,7 @@ impl QuickValue {
         QuickValue::TiltMissing,
         QuickValue::TiltSetUp,
         QuickValue::TiltReady,
-        QuickValue::TiltHoldLevel,
+        QuickValue::TiltHoldStill,
         QuickValue::TiltRight,
         QuickValue::TiltFailed,
     ];
@@ -1069,7 +1069,7 @@ impl QuickValue {
             QuickValue::TiltMissing => "Not found",
             QuickValue::TiltSetUp => "Set up",
             QuickValue::TiltReady => "Ready",
-            QuickValue::TiltHoldLevel => "Hold level",
+            QuickValue::TiltHoldStill => "Hold still",
             QuickValue::TiltRight => "Tilt right",
             QuickValue::TiltFailed => "Try again",
 
