@@ -1126,4 +1126,12 @@ Fix (branch `fix/sleep-audio`): `AudioSink::park`; the session closes the output
 
 Merged as PR #19 (fd97b97) and released: https://github.com/klauspaschek/advance.sp/releases/tag/build-2026.12.06-fd97b97 (branch build 47686358641 and main checks green; SHA256SUMS checked, binary contains the fix).
 
-Pending on device: sleep and wake during a game with the speaker, with wired headphones, and with a Bluetooth headset; sound should be back right after wake (a short pop may remain from the codec powering up).
+Device test by the user (2026-12-06, release fd97b97): after deep sleep the sound comes back on the internal speaker and on Bluetooth. Wired headphones not reported yet.
+
+## Sound page on a TV marks the internal speaker — 2026-12-06
+
+Goal (user, 2026-12-06): with HDMI connected, Settings → Sound keeps the checkmark on Internal speaker although the sound clearly comes from the TV; choosing TV (HDMI) shows its checkmark for an instant, then it jumps back. Switching between the outputs works.
+
+Cause: every frame `Session::update` calls `App::bluetooth_state`, which passes the headset monitor's address to `Manager::observe_output`; with no headset that is None, which sets the page's output to "speaker". For a present USB device the session re-applies the real route right after, but it skipped the HDMI route (`selected` excludes it), so the TV row was marked for one frame only. Audio itself follows the route file, so the sound was right.
+
+Fix (branch `fix/tv-sound-checkmark`): the session also re-applies the route when on a TV and the route file holds the HDMI route. Test `crates/slot/tests/tv_sound.rs` (own process: it points SLOT_AUDIO_ROUTE at a temp file; added to release.yml's slot test list) reproduces the symptom without the fix. Local: slot lib/app/audio/sleep/tv_sound/sound_menu_style/in_game_menu pass; device check passes. Pending: device check on the TV.
