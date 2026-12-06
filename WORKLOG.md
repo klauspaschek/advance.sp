@@ -1115,3 +1115,13 @@ BaseOS 1.5.4 compatibility (user asked 2026-12-06; audited from the official rgs
 
 Still pending device tests:
 - Other games (Koro Koro Puzzle, WarioWare: Twisted! gyro, Kirby Tilt 'n' Tumble GBC) untried.
+
+## No sound after waking from deep sleep — 2026-12-06
+
+Goal (user, 2026-12-06, after updating to BaseOS 1.5.4 and the tilt release): after waking from deep sleep there is a pop and then no sound; it sometimes comes back after pressing MENU, not reproducibly. The user confirmed it happened before these updates too (BaseOS 1.4.0).
+
+Cause (from code and the BaseOS 1.5.4 image, not reproduced on the device): BaseOS's `pcm.!default` (/etc/asound.conf) is a `hooks` PCM over `hw:audiocodec` whose `ctl_elems` hook sets `LINEOUT Switch`, `SPK Switch`, `OutputL/R Mixer DACL/R Switch` and `digital volume` on open (`preserve`, `lock`) and restores them on close. advance.sp's output thread keeps its PCM open through `power/state` = mem (it closes only after 3 s of silence), so on wake the stream resumes with the codec path off (pop, silence) and the locked controls cannot be rewritten by the `alsactl restore` around suspend. Pausing in the MENU for more than 3 s releases the PCM; the next open re-runs the hook, which is why sound "sometimes" came back.
+
+Fix (branch `fix/sleep-audio`): `AudioSink::park`; the session closes the output (synchronously, ≤500 ms wait for the output thread) right before the app suspends and allows it again after wake (`App::suspend_ready` so a deferred sleep, e.g. editor saving, does not churn the device every frame). Backstop: a write that returns -ESTRPIPE (stream suspended under us) closes and reopens instead of `snd_pcm_recover`'s resume. Tests: `sleep.rs` `deep_sleep_closes_the_audio_output_until_after_wake` (fails without the session change) and `a_deferred_deep_sleep_leaves_the_audio_output_alone`. Local: slot lib/app/sleep/in_game_menu/quick_menu/play/emu/sfx/kid_controls pass (emu fast-forward timing test flaky under load, passes alone); device check passes.
+
+Pending on device: sleep and wake during a game with the speaker, with wired headphones, and with a Bluetooth headset; sound should be back right after wake (a short pop may remain from the codec powering up).

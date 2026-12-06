@@ -1,6 +1,6 @@
 # Active work
 
-Merged to `main` (PR #17 + #18, latest release `build-2026.12.06-b229248` with the roll-independent set-up), first version verified by the user on the RG SP with Yoshi; BaseOS 1.5.4 judged compatible (see WORKLOG); follow-ups go on branch `feature/xiao-tilt`: tilt and gyro for GBA games (Yoshi's Universal Gravitation / Topsy-Turvy, WarioWare: Twisted!, Kirby Tilt 'n' Tumble) from a Seeed XIAO nRF52840 Sense plugged into the RG SP's USB-C OTG port. WORKLOG section "Motion sensor (XIAO nRF52840 Sense) — 2026-12-06".
+Active: branch `fix/sleep-audio` (no sound after deep-sleep wake), WORKLOG section "No sound after waking from deep sleep — 2026-12-06". Earlier: merged to `main` (PR #17 + #18, latest release `build-2026.12.06-b229248` with the roll-independent set-up), first version verified by the user on the RG SP with Yoshi; BaseOS 1.5.4 judged compatible (see WORKLOG); follow-ups go on branch `feature/xiao-tilt`: tilt and gyro for GBA games (Yoshi's Universal Gravitation / Topsy-Turvy, WarioWare: Twisted!, Kirby Tilt 'n' Tumble) from a Seeed XIAO nRF52840 Sense plugged into the RG SP's USB-C OTG port. WORKLOG section "Motion sensor (XIAO nRF52840 Sense) — 2026-12-06".
 
 The user authorised pushing this straight to `main` so the in-app updater can install it (2026-12-06, overnight run without user feedback).
 

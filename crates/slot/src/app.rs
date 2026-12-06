@@ -6967,12 +6967,16 @@ impl App {
         self.suspend_pending && !self.shutting_down() && matches!(self.phase, Phase::Doze { .. })
     }
 
-    pub fn suspend_if_requested(&mut self) {
-        if !self.suspend_requested() {
-            return;
-        }
+    /// Requested and nothing holds it back: `suspend_if_requested` will sleep now.
+    pub fn suspend_ready(&self) -> bool {
         // Let the editor commit and the sharing worker close all writers before freezing them.
-        if self.studio.as_ref().is_some_and(|m|m.busy()) || self.network.as_ref().is_some_and(|m|!m.flush_ready()) {
+        self.suspend_requested()
+            && !self.studio.as_ref().is_some_and(|m| m.busy())
+            && !self.network.as_ref().is_some_and(|m| !m.flush_ready())
+    }
+
+    pub fn suspend_if_requested(&mut self) {
+        if !self.suspend_ready() {
             return;
         }
         self.suspend_pending = false;
