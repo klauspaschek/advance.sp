@@ -12,7 +12,7 @@
 //! the player steers with: level and across the hinge, towards the player.
 //!
 //! Mounting: where the board's axes point on the handheld depends on how it is plugged in, so
-//! it is measured once (Gameplay → Tilt Sensor): hold the handheld level and still (that is
+//! it is measured once (Gameplay → Tilt sensor): hold the handheld level and still (that is
 //! "up"; roughly is enough), then tilt it to the right (that is "right": the line the tilt turns
 //! around is found exactly even if "level" was a few degrees off). Until then a board hanging
 //! upside down under the base is assumed. The board under the base keeps the handheld from

@@ -27,7 +27,7 @@ The board now reports its motion as a USB device without buttons. Nothing else i
 ## Set it up on the RG SP (once)
 
 1. Plug the board in. It can go in any way round: the next step measures how it sits.
-2. Open **Settings → Gameplay → Tilt Sensor**. The row says **Set up**. (The row only appears while the board is plugged in, or while a tilt game runs without it.)
+2. Open **Settings → Gameplay → Tilt sensor**. The row says **Set up**. (The row only appears while the board is plugged in, or while a tilt game runs without it.)
 3. Press **A**. The row says **Hold level**: hold the handheld roughly level and still for a second.
 4. The row says **Tilt right**: tilt the handheld to the right, like turning a steering wheel clockwise, by about 30–45°, and hold it there for a moment.
 5. The row says **Ready**. The result is kept in `Config/motion.txt` and used from then on.
@@ -44,7 +44,7 @@ Tilt is read about 125 times a second. If the board is unplugged during a game, 
 
 ## Good to know
 
-- **The Tilt Sensor row says Not found**: the board is not seen. Check that it is the Sense version, that `boot.py` is on it and that it was reset after copying it, and try another cable or adapter. On a computer, the board should show up as **Seeed XIAO Motion Sensor**.
+- **The Tilt sensor row says Not found**: the board is not seen. Check that it is the Sense version, that `boot.py` is on it and that it was reset after copying it, and try another cable or adapter. On a computer, the board should show up as **Seeed XIAO Motion Sensor**.
 - The board's `CIRCUITPY` drive and serial console stay on, so it can still be updated from a computer. The serial console also streams every sensor of the board as text, for a monitor program on a computer.
 - How strongly tilt reaches a game is chosen to feel like the original cartridge (about 0xE4 steps of the GBA cartridge's sensor for a full 90°, 0x70 for the Game Boy's MBC7).
 
