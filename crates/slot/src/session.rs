@@ -819,6 +819,11 @@ impl Session {
             sav.flatten(),
             resume.flatten(),
         );
+        // Tilt cartridges answer differently on GBA and on the Game Boy (MBC7).
+        slot_retro::Motion::shared().set_accel_scale(match loaded.platform {
+            Platform::Gba => slot_retro::GBA_TILT_SCALE,
+            _ => slot_retro::GB_TILT_SCALE,
+        });
         let emu = match loaded.player.filter(|_| loaded.platform == Platform::Gba) {
             Some(p) => EmuHandle::spawn_linked(core, rom, ring, sav, resume, p),
             None => EmuHandle::spawn(core, rom, ring, sav, resume),

@@ -18,6 +18,9 @@ pub enum Toast {
     BluetoothDisconnectedSilent,
     UsbDisconnectedSilent,
     HeadphonesDisconnectedSilent,
+    /// A motion sensor for tilt games was plugged in, or pulled out.
+    TiltConnected,
+    TiltDisconnected,
     StateSaved,
     StateLoaded,
     ShotCaptured,
@@ -53,7 +56,7 @@ pub enum Toast {
 }
 
 impl Toast {
-    const FIXED: [Toast; 37] = [
+    const FIXED: [Toast; 39] = [
         Toast::BluetoothConnected,
         Toast::BluetoothDisconnected,
         Toast::UsbConnected,
@@ -91,6 +94,8 @@ impl Toast {
         Toast::BluetoothDisconnectedSilent,
         Toast::UsbDisconnectedSilent,
         Toast::HeadphonesDisconnectedSilent,
+        Toast::TiltConnected,
+        Toast::TiltDisconnected,
     ];
 
     pub fn all() -> Vec<Toast> {
@@ -208,6 +213,8 @@ impl Toast {
 
             Toast::CardRepaired => "SD card repaired",
             Toast::CardRepairFailed => "Card repair failed",
+            Toast::TiltConnected => "Tilt sensor connected",
+            Toast::TiltDisconnected => "Tilt sensor unplugged",
             Toast::Palette(p) => p.label(),
             Toast::Duplicate(_) => "",
         }

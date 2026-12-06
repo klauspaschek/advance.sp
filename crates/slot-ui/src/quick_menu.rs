@@ -131,6 +131,8 @@ pub enum QuickRow {
     ButtonTest,
     /// Gameplay → Controller layout: a controller's face buttons on the Nintendo or Xbox layout.
     PadLayout,
+    /// Gameplay → Tilt sensor: a motion sensor on the USB-C port, and setting up its mounting.
+    Tilt,
 }
 
 impl QuickRow {
@@ -140,7 +142,7 @@ impl QuickRow {
             | Self::LeftStick | Self::GbaColourCorrection | Self::GbColourCorrection
             | Self::GbcColourCorrection | Self::ColourCorrection | Self::Recents | Self::AutomaticTime)
     }
-    pub const ALL: [QuickRow; 117] = [
+    pub const ALL: [QuickRow; 118] = [
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
         QuickRow::Screen,
@@ -258,6 +260,7 @@ impl QuickRow {
         QuickRow::Radio,
         QuickRow::ButtonTest,
         QuickRow::PadLayout,
+        QuickRow::Tilt,
     ];
 
 
@@ -382,7 +385,7 @@ impl QuickRow {
         QuickRow::GbBezel,
     ];
 
-    pub const GAME: [QuickRow; 9] = [
+    pub const GAME: [QuickRow; 10] = [
         QuickRow::Achievements,
         QuickRow::FastForward,
         QuickRow::FastForwardSound,
@@ -392,6 +395,7 @@ impl QuickRow {
         QuickRow::LeftStick,
         QuickRow::AutoLoad,
         QuickRow::EjectSave,
+        QuickRow::Tilt,
     ];
 
     pub const PLAY: [QuickRow; 8] = [QuickRow::Resume,QuickRow::Settings,QuickRow::PlayAchievements,QuickRow::ExitGame,QuickRow::UndoSave,QuickRow::UndoLoad,QuickRow::States,QuickRow::Screenshots];
@@ -452,7 +456,8 @@ impl QuickRow {
             | QuickRow::Rumble
             | QuickRow::LeftStick
             | QuickRow::AutoLoad
-            | QuickRow::EjectSave => &QuickRow::GAME,
+            | QuickRow::EjectSave
+            | QuickRow::Tilt => &QuickRow::GAME,
             QuickRow::Wallpaper | QuickRow::WallpaperTint | QuickRow::ShellColour
             | QuickRow::Theme | QuickRow::ShowTitles
             | QuickRow::CarouselMotion | QuickRow::Recents | QuickRow::FavoriteSort => &QuickRow::SCREEN,
@@ -587,6 +592,7 @@ impl QuickRow {
             QuickRow::FastForwardSound => "Fast Forward Sound",
             QuickRow::Screen => "Display & appearance",
             QuickRow::Rumble => "Rumble",
+            QuickRow::Tilt => "Tilt Sensor",
             QuickRow::LeftStick => "Left Stick as D-Pad",
             QuickRow::ScreenGeneral => "General",
             QuickRow::Brightness | QuickRow::PlayBrightness => "Brightness",
@@ -873,10 +879,18 @@ pub enum QuickValue {
     Mix,
     Nintendo,
     Xbox,
+    /// Tilt sensor: none plugged in.
+    TiltMissing,
+    /// Tilt sensor: plugged in, its mounting not measured yet.
+    TiltSetUp,
+    TiltReady,
+    TiltHoldLevel,
+    TiltRight,
+    TiltFailed,
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 69] = [
+    pub const ALL: [QuickValue; 75] = [
         QuickValue::Speed1_5,
         QuickValue::Speed2,
         QuickValue::Speed3,
@@ -946,6 +960,12 @@ impl QuickValue {
         QuickValue::Mix,
         QuickValue::Nintendo,
         QuickValue::Xbox,
+        QuickValue::TiltMissing,
+        QuickValue::TiltSetUp,
+        QuickValue::TiltReady,
+        QuickValue::TiltHoldLevel,
+        QuickValue::TiltRight,
+        QuickValue::TiltFailed,
     ];
 
     pub const LEVELS: [QuickValue; 10] = [
@@ -1046,6 +1066,12 @@ impl QuickValue {
             QuickValue::Mix => "Mix",
             QuickValue::Nintendo => "Nintendo",
             QuickValue::Xbox => "Xbox",
+            QuickValue::TiltMissing => "Not found",
+            QuickValue::TiltSetUp => "Set up",
+            QuickValue::TiltReady => "Ready",
+            QuickValue::TiltHoldLevel => "Hold level",
+            QuickValue::TiltRight => "Tilt right",
+            QuickValue::TiltFailed => "Try again",
 
         }
     }

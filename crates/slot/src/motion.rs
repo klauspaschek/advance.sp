@@ -12,9 +12,11 @@
 //! the player steers with: level and across the hinge, towards the player.
 //!
 //! Mounting: where the board's axes point on the handheld depends on how it is plugged in, so
-//! it is measured once (Gameplay → Tilt sensor): lay the handheld flat (that is "up"), then tilt
-//! it to the right (that is "right"). Until then a board hanging upside down under the base is
-//! assumed.
+//! it is measured once (Gameplay → Tilt Sensor): hold the handheld level and still (that is
+//! "up"; roughly is enough), then tilt it to the right (that is "right": the line the tilt turns
+//! around is found exactly even if "level" was a few degrees off). Until then a board hanging
+//! upside down under the base is assumed. The board under the base keeps the handheld from
+//! lying on a table, so it is held by hand.
 
 use std::fs::File;
 use std::io::Read;
@@ -58,8 +60,8 @@ pub enum MotionStatus {
     Unset,
     /// A sensor works with a measured mounting.
     Ready,
-    /// Setting up: waiting for the handheld to lie flat and still.
-    LayFlat,
+    /// Setting up: waiting for the handheld to be held level and still.
+    HoldLevel,
     /// Setting up: waiting for the handheld to be held tilted to the right.
     TiltRight,
     /// Setting up did not finish in time; the earlier mounting is kept.
@@ -76,7 +78,7 @@ impl MotionStatus {
             MotionStatus::Missing,
             MotionStatus::Unset,
             MotionStatus::Ready,
-            MotionStatus::LayFlat,
+            MotionStatus::HoldLevel,
             MotionStatus::TiltRight,
             MotionStatus::Failed,
         ]
@@ -86,7 +88,7 @@ impl MotionStatus {
     }
 
     pub fn calibrating(self) -> bool {
-        matches!(self, MotionStatus::LayFlat | MotionStatus::TiltRight)
+        matches!(self, MotionStatus::HoldLevel | MotionStatus::TiltRight)
     }
 }
 
@@ -110,7 +112,21 @@ impl Default for MotionSensor {
     }
 }
 
+static INSTALLED: std::sync::OnceLock<MotionSensor> = std::sync::OnceLock::new();
+
 impl MotionSensor {
+    /// Starts the handheld's reader once, feeding the core's shared Motion.
+    pub fn install(root: &Path) -> MotionSensor {
+        INSTALLED
+            .get_or_init(|| MotionSensor::start(root, Motion::shared()))
+            .clone()
+    }
+
+    /// The reader `install` started, if any.
+    pub fn installed() -> Option<MotionSensor> {
+        INSTALLED.get().cloned()
+    }
+
     /// Starts the reader for the handheld's own input nodes; mounting lives under `root`.
     pub fn start(root: &Path, motion: Motion) -> MotionSensor {
         MotionSensor::start_in(Path::new(DEV), Path::new(SYS), root, motion)
@@ -138,7 +154,7 @@ impl MotionSensor {
         MotionStatus::from_code(self.0.status.load(Ordering::Acquire))
     }
 
-    /// Set the mounting up: lay flat, then tilt right. Again while setting up cancels it.
+    /// Set the mounting up: hold level, then tilt right. Again while setting up cancels it.
     pub fn calibrate(&self) {
         if self.status().calibrating() {
             self.0.cancel.store(true, Ordering::Release);
@@ -330,7 +346,7 @@ impl Tracker {
 
 #[derive(Debug)]
 pub enum Step {
-    LayFlat {
+    HoldLevel {
         sum: [f32; 3],
         count: u32,
     },
@@ -348,7 +364,7 @@ pub enum Outcome {
 
 impl Step {
     pub fn start() -> Step {
-        Step::LayFlat {
+        Step::HoldLevel {
             sum: [0.0; 3],
             count: 0,
         }
@@ -356,7 +372,7 @@ impl Step {
 
     pub fn status(&self) -> MotionStatus {
         match self {
-            Step::LayFlat { .. } => MotionStatus::LayFlat,
+            Step::HoldLevel { .. } => MotionStatus::HoldLevel,
             Step::TiltRight { .. } => MotionStatus::TiltRight,
         }
     }
@@ -365,7 +381,7 @@ impl Step {
     pub fn feed(&mut self, accel_g: [f32; 3], gyro_dps: [f32; 3]) -> Outcome {
         let turning = norm(gyro_dps);
         match self {
-            Step::LayFlat { sum, count } => {
+            Step::HoldLevel { sum, count } => {
                 let still = (norm(accel_g) - 1.0).abs() < 0.08 && turning < 8.0;
                 if !still {
                     *sum = [0.0; 3];
@@ -643,7 +659,7 @@ mod tests {
         // The board's X along the handheld's Y, its Y along X, its Z down (upside down).
         let rot = [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]];
         let mut step = Step::start();
-        assert_eq!(step.status(), MotionStatus::LayFlat);
+        assert_eq!(step.status(), MotionStatus::HoldLevel);
         for _ in 0..FLAT_SAMPLES {
             assert!(matches!(
                 step.feed(on_board(rot, [0.0, 0.0, 1.0]), [0.5, -0.3, 0.2]),
@@ -683,7 +699,7 @@ mod tests {
         for _ in 0..FLAT_SAMPLES - 1 {
             step.feed([0.0, 0.0, 1.0], [0.0; 3]);
         }
-        assert_eq!(step.status(), MotionStatus::LayFlat);
+        assert_eq!(step.status(), MotionStatus::HoldLevel);
         step.feed([0.0, 0.0, 1.0], [0.0; 3]);
         assert_eq!(step.status(), MotionStatus::TiltRight);
     }

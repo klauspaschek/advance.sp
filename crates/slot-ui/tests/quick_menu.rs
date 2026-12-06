@@ -127,7 +127,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Rumble",
             "Left Stick as D-Pad",
             "Load State on Insert",
-            "Save State on Eject"
+            "Save State on Eject",
+            "Tilt Sensor"
         ]
     );
     let opens: Vec<QuickRow> = QuickRow::ALL.into_iter().filter(|r| r.opens()).collect();
@@ -262,6 +263,7 @@ fn the_values_read_as_the_menu_prints_them() {
             "Warm 55%", "Warm 66%", "Warm 77%", "Warm 88%", "Warm 100%",
             "12-hour", "24-hour", "Classic", "Wheel",
             "Actual", "Stretch", "Fit", "Integer", "Mix", "Nintendo", "Xbox",
+            "Not found", "Set up", "Ready", "Hold level", "Tilt right", "Try again",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
