@@ -1145,3 +1145,7 @@ Plan discussed (user: "need to think about it, don't do it yet"; decided: **TV o
 2. Game: pokeemerald (pret) changes: 64×32-tile overworld BG maps and wider map drawing, wider object-event spawn/visibility range, an overworld flag for the emulator. The patched ROM stays local (card/PC), never in the public repo or releases.
 3. advance.sp: accept the core's variable frame width and show 16:9 on the TV.
 Open decision for the user: pokeemerald only builds the English Emerald; the user plays the German Smaragd edition (save in Saves/GBA, backup in ../../Backups/2026-12-06_smaragd-before-eon-ticket). Options offered: English build first (test a copy of the German save), patch the German ROM directly (harder), or English then German.
+
+## Update download shows a controller icon — 2026-12-06
+
+User: while a new release downloads (Network → Updates), the progress pill shows a controller; it should be a download symbol. Cause: `frontend.rs` drew every non-RetroAchievements network meter with `Icon::Gamepad`, and the update download is the only such meter. Fix (branch `fix/update-download-icon`): new `Icon::Download` (arrow into an open tray, line style like the other control icons, `control_icon_face`; `icon_face` routes to it so the HUD atlas gets it too), used by the update meter. Unit test in `slot-ui/src/icon.rs`; preview rendered in light and dark. Local: slot-ui lib/hud/quick_menu, slot quick_menu/kid_controls/app pass; device check passes. Pending: see it on the device during the next update download.

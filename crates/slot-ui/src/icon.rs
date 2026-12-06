@@ -27,10 +27,12 @@ pub enum Icon {
     UsbMuted,
     Camera,
     Gamepad,
+    /// A download in progress (the update meter).
+    Download,
 }
 
 impl Icon {
-    pub const ALL: [Icon; 18] = [
+    pub const ALL: [Icon; 19] = [
         Icon::Volume,
         Icon::VolumeZero,
         Icon::VolumeMuted,
@@ -49,6 +51,7 @@ impl Icon {
         Icon::UsbMuted,
         Icon::Camera,
         Icon::Gamepad,
+        Icon::Download,
     ];
 
     pub fn index(self) -> usize {
@@ -73,11 +76,15 @@ impl Icon {
             Icon::Usb | Icon::UsbMuted => '\u{f287}',
             Icon::Camera => '\u{f030}',
             Icon::Gamepad => '\u{f11b}',
+            Icon::Download => '\u{f019}',
         }
     }
 }
 
 const GAMEPAD_PATH: &str = r#"<path fill-rule="evenodd" d="M7 6h10c2.6 0 3.6 2.1 4.2 4.8l1.1 5c.5 2.7-1.5 4-3.3 2.2l-2.1-2H7.1L5 18c-1.8 1.8-3.8.5-3.3-2.2l1.1-5C3.4 8.1 4.4 6 7 6zM6 9v2H4v2h2v2h2v-2h2v-2H8V9zm10 1a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm3 3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/>"#;
+
+/// An arrow down into an open tray, drawn like the other control icons.
+const DOWNLOAD_PATH: &str = r#"<path fill="none" stroke="currentColor" stroke-width="2" d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>"#;
 
 pub const GLYPH_PAD_PX: u32 = 1;
 
@@ -104,6 +111,9 @@ pub fn coverage_face_with(
 }
 
 pub fn icon_face(icon: Icon, px: f32, colour: [u8; 3]) -> CartFace {
+    if icon==Icon::Download {
+        return control_icon_face(icon,px.round().max(1.0) as u32,colour);
+    }
     if icon==Icon::Gamepad {
         let (w,h)=icon_box(px);
         let svg=format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="#{:02x}{:02x}{:02x}">{GAMEPAD_PATH}</g></svg>"##,colour[0],colour[1],colour[2]);
@@ -158,6 +168,7 @@ pub fn control_icon_face(icon:Icon,size:u32,ink:[u8;3])->CartFace {
         Icon::BlueLight=>r#"<g fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0Zm2-6v9.5M17 6h2m-2 4h3"/></g><circle cx="12" cy="18" r="1.8"/>"#,
         Icon::Bluetooth|Icon::BluetoothMuted=>r#"<path fill="none" stroke="currentColor" stroke-width="2" d="m6 7 12 10-6 5V2l6 5L6 17"/>"#,
         Icon::Headphones|Icon::HeadphonesMuted=>r#"<path fill="none" stroke="currentColor" stroke-width="2" d="M4 14v-2a8 8 0 0 1 16 0v2M4 12h3v8H4Zm13 0h3v8h-3Z"/>"#,
+        Icon::Download=>DOWNLOAD_PATH,
         _=>return icon_face(icon,size as f32,ink),
     };
     let svg=format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g color="#{:02x}{:02x}{:02x}" fill="currentColor" stroke-linecap="round" stroke-linejoin="round">{paths}</g></svg>"##,ink[0],ink[1],ink[2]);
@@ -660,4 +671,25 @@ pub fn kid_status_face()->CartFace {
     let mut rgba=crate::art::render_svg(&svg,24,24).expect("status smiley");
     for pixel in rgba.chunks_exact_mut(4){pixel[..3].copy_from_slice(&crate::HUD_INK);}
     CartFace{rgba,w:24,h:24}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inked(face: &CartFace) -> usize {
+        face.rgba.chunks_exact(4).filter(|p| p[3] > 128).count()
+    }
+
+    #[test]
+    fn the_download_icon_is_its_own_drawing_at_every_size() {
+        let download = control_icon_face(Icon::Download, 24, [255; 3]);
+        let gamepad = control_icon_face(Icon::Gamepad, 24, [255; 3]);
+        assert_eq!((download.w, download.h), (24, 24));
+        assert!(inked(&download) > 40, "an arrow and a tray: {}", inked(&download));
+        assert_ne!(download.rgba, gamepad.rgba, "not the controller");
+        // The HUD atlas asks icon_face for every icon.
+        let small = icon_face(Icon::Download, 21.0, [255; 3]);
+        assert!(inked(&small) > 30);
+    }
 }
