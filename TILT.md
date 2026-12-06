@@ -9,7 +9,7 @@ Some cartridges had a motion sensor built in. advance.sp plays them with a small
 | WarioWare: Twisted! | rotation (gyro) | GBA |
 | Kirby Tilt 'n' Tumble | tilt | GBC |
 
-Status: 🧪 built and tested on the desktop, with the real sensor board and Yoshi's Universal Gravitation in the bundled mGBA core; first test on an RG SP pending. The other games use the same path in mGBA but have not been tried yet.
+Status: ✅ Yoshi's Universal Gravitation plays on the RG SP with the board on a U-shaped adapter (tested 2026-12-06). The other games use the same path in mGBA but have not been tried yet.
 
 ## What you need
 
@@ -32,13 +32,15 @@ The board now reports its motion as a USB device without buttons. Nothing else i
 4. The row says **Tilt right**: tilt the handheld to the right, like turning a steering wheel clockwise, by about 30–45°, and hold it there for a moment.
 5. The row says **Ready**. The result is kept in `Config/motion.txt` and used from then on.
 
+**Hold level** takes the handheld's side-to-side position at that moment as straight, so keep the screen level left to right; tilting it towards you or away does not matter. If a game keeps drifting to one side, set it up again (press A while the row says Ready).
+
 If a step takes longer than 45 seconds, the row says **Try again** and the earlier setting stays. Press A again to start over; pressing A while it is waiting cancels. Set it up again whenever you mount the board differently.
 
 ## Playing
 
 Start the game with the board plugged in (it can also be plugged in while the game runs). Games with a tilt sensor calibrate it themselves:
 
-- **Yoshi's Universal Gravitation** starts by calibrating: tilt right until Yoshi stands straight and press A, then the same to the left, and it checks the result with a rolling ball. Hold the handheld the way you will play, then tilt it like a steering wheel.
+- **Yoshi's Universal Gravitation** starts by calibrating: tilt right until Yoshi stands straight and press A, then the same to the left, and it checks the result with a rolling ball. Hold the handheld the way you will play, then tilt it like a steering wheel. To calibrate again later: Main Menu → Options → Tilt Sensor Calibration. The game reads only left/right tilt, so the angle you hold the base at does not matter.
 
 Tilt is read about 125 times a second. If the board is unplugged during a game, the game sees a level, still handheld until it is plugged in again.
 

@@ -1106,8 +1106,7 @@ Progress (2026-12-06, night):
 - Merged as PR #17 (merge commit afe8059) and released: https://github.com/klauspaschek/advance.sp/releases/tag/build-2026.12.06-afe8059 (advance.sp-System.zip / advance.sp-SD2.zip; SHA256SUMS checked, `System/advance` is aarch64 and contains the tilt code). All main and PR checks green.
 - Next: the user's first device test (below). Install via the in-app updater, or copy System.zip with the handheld fully off.
 
-Pending device tests (not verified, nobody has run this on an RG SP yet):
-- The RG SP's USB-C port acting as host for the board through the U-adapter (power + enumeration on BaseOS), and the evdev node appearing.
-- Settings → Gameplay → Tilt sensor: Set up → Hold level → Tilt right → Ready with the board mounted upside down; `Config/motion.txt` written.
-- Yoshi's Universal Gravitation on the device: the game's own calibration and steering feel; whether the scale (≈0xE4 steps/g) feels right.
+Device test by the user (2026-12-06, release build-2026.12.06-afe8059): the board connects through the U-adapter and Yoshi's Universal Gravitation plays correctly. The first set-up gave an offset (ball rolled left unless tilted far right); doing Settings → Gameplay → Tilt sensor again fixed it. Cause: Hold level takes the current roll as zero, so a slightly rolled hold builds in an offset (pitch does not matter: emulator check shows Yoshi ignores the Y axis entirely). Yoshi recalibrates via Main Menu → Options → Tilt Sensor Calibration. Possible follow-up (not done, user not asked yet): make the set-up roll-independent by taking up as ±board Z (board parallel to the base) and the hinge from the tilt-right rotation axis.
+
+Still pending device tests:
 - Other games (Koro Koro Puzzle, WarioWare: Twisted! gyro, Kirby Tilt 'n' Tumble GBC) untried.
