@@ -1101,3 +1101,12 @@ Progress (2026-12-06, night):
 - UI: Gameplay → Tilt sensor (last row of GAME; hidden unless a sensor is plugged in or the game enabled a sensor): values Not found / Set up / Hold level / Tilt right / Ready / Try again; A starts or cancels the set-up. Toasts "Tilt sensor connected/unplugged". The set-up says "Hold level", not "lay flat": the board under the base keeps the RG SP off a table, and the tilt-right step finds the hinge axis exactly even if "level" is off.
 - Docs: TILT.md, accessories/xiao-motion/README.md, README row + menu note + guide link.
 - `gh` without `-R` targets upstream jgraving/slot.sp here: always pass `-R klauspaschek/advance.sp`.
+- Checks: slot 1224 tests pass locally (the emu fast-forward timing test is flaky under load and passes alone), slot-ui, slot-retro 89, slot-store 190; `cargo check -p slot --bin slot --features device` passes with stub pkg-config for ALSA/udev. Branch run of `release.yml` (workflow_dispatch, 47595273796): ARM64 build and tests pass.
+- XIAO Sense Monitor (outside this repo, `../xiao-sensor-monitor`): `firmware/` now holds the same boot.py/code.py; the monitor keeps the board's motion input node open while connected, so the HID back-off no longer stalls its serial stream (measured: no gaps above the 0.2 s read batching).
+- Next: merge to `main` (user-authorised), confirm the published release, then the user's first device test.
+
+Pending device tests (not verified, nobody has run this on an RG SP yet):
+- The RG SP's USB-C port acting as host for the board through the U-adapter (power + enumeration on BaseOS), and the evdev node appearing.
+- Settings → Gameplay → Tilt sensor: Set up → Hold level → Tilt right → Ready with the board mounted upside down; `Config/motion.txt` written.
+- Yoshi's Universal Gravitation on the device: the game's own calibration and steering feel; whether the scale (≈0xE4 steps/g) feels right.
+- Other games (Koro Koro Puzzle, WarioWare: Twisted! gyro, Kirby Tilt 'n' Tumble GBC) untried.
