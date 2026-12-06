@@ -974,7 +974,7 @@ impl Frontend {
             self.session.app_mut().network_meter_face=if let Some((label,done,total,medal,light))=&meter {
                 let (text,fraction)=(format!("{label} {done}/{total}"),*done as f32/(*total).max(1)as f32);
                 let face=if *medal {slot_ui::achievement_meter_face(&text,fraction,*light,400,40)}
-                    else {slot_ui::filled_meter_face(&text,Some(Icon::Gamepad),fraction,*light,400,40)};
+                    else {slot_ui::filled_meter_face(&text,Some(Icon::Download),fraction,*light,400,40)};
                 let tex=upload_rgba(compositor,&mut self.network_meter_tex,face.w,face.h,&face.rgba);Some((tex,face.w,face.h))
             }else{None};
             self.network_meter_key=meter;
