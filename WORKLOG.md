@@ -1124,4 +1124,6 @@ Cause (from code and the BaseOS 1.5.4 image, not reproduced on the device): Base
 
 Fix (branch `fix/sleep-audio`): `AudioSink::park`; the session closes the output (synchronously, ≤500 ms wait for the output thread) right before the app suspends and allows it again after wake (`App::suspend_ready` so a deferred sleep, e.g. editor saving, does not churn the device every frame). Backstop: a write that returns -ESTRPIPE (stream suspended under us) closes and reopens instead of `snd_pcm_recover`'s resume. Tests: `sleep.rs` `deep_sleep_closes_the_audio_output_until_after_wake` (fails without the session change) and `a_deferred_deep_sleep_leaves_the_audio_output_alone`. Local: slot lib/app/sleep/in_game_menu/quick_menu/play/emu/sfx/kid_controls pass (emu fast-forward timing test flaky under load, passes alone); device check passes.
 
+Merged as PR #19 (fd97b97) and released: https://github.com/klauspaschek/advance.sp/releases/tag/build-2026.12.06-fd97b97 (branch build 47686358641 and main checks green; SHA256SUMS checked, binary contains the fix).
+
 Pending on device: sleep and wake during a game with the speaker, with wired headphones, and with a Bluetooth headset; sound should be back right after wake (a short pop may remain from the codec powering up).
