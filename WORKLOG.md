@@ -1126,4 +1126,22 @@ Fix (branch `fix/sleep-audio`): `AudioSink::park`; the session closes the output
 
 Merged as PR #19 (fd97b97) and released: https://github.com/klauspaschek/advance.sp/releases/tag/build-2026.12.06-fd97b97 (branch build 47686358641 and main checks green; SHA256SUMS checked, binary contains the fix).
 
-Pending on device: sleep and wake during a game with the speaker, with wired headphones, and with a Bluetooth headset; sound should be back right after wake (a short pop may remain from the codec powering up).
+Device test by the user (2026-12-06, release fd97b97): after deep sleep the sound comes back on the internal speaker and on Bluetooth. Wired headphones not reported yet.
+
+## Sound page on a TV marks the internal speaker — 2026-12-06
+
+Goal (user, 2026-12-06): with HDMI connected, Settings → Sound keeps the checkmark on Internal speaker although the sound clearly comes from the TV; choosing TV (HDMI) shows its checkmark for an instant, then it jumps back. Switching between the outputs works.
+
+Cause: every frame `Session::update` calls `App::bluetooth_state`, which passes the headset monitor's address to `Manager::observe_output`; with no headset that is None, which sets the page's output to "speaker". For a present USB device the session re-applies the real route right after, but it skipped the HDMI route (`selected` excludes it), so the TV row was marked for one frame only. Audio itself follows the route file, so the sound was right.
+
+Fix (branch `fix/tv-sound-checkmark`): the session also re-applies the route when on a TV and the route file holds the HDMI route. Test `crates/slot/tests/tv_sound.rs` (own process: it points SLOT_AUDIO_ROUTE at a temp file; added to release.yml's slot test list) reproduces the symptom without the fix. Local: slot lib/app/audio/sleep/tv_sound/sound_menu_style/in_game_menu pass; device check passes. Pending: device check on the TV.
+
+## Idea, not started: widescreen overworld for Pokémon Emerald on the TV — 2026-12-06
+
+User asked whether games could show more of the world in 16:9 on the TV without stretching (e.g. Pokémon). Answer given: not generically: GBA Pokémon keeps only a ~8–16 px margin of map tiles around its 240×160 view (the overworld BG map is 32×32 tiles, streamed at the edges) and does not spawn/draw objects off-screen; Crystal (GBC) likewise. A real widescreen needs changing the game and the emulator. Prior art: EmeraldRecomp (native recompilation of pokeemerald) has an opt-in overworld widescreen experiment.
+
+Plan discussed (user: "need to think about it, don't do it yet"; decided: **TV only**, the handheld's 4:3 screen stays as is):
+1. mGBA patch in `cores/mgba/` (built from source by the existing patch set): optional wider output (~288×160), original 240 px centred, BG layers and sprites drawn into the side strips; only while the game signals "overworld", otherwise the normal picture with bars.
+2. Game: pokeemerald (pret) changes: 64×32-tile overworld BG maps and wider map drawing, wider object-event spawn/visibility range, an overworld flag for the emulator. The patched ROM stays local (card/PC), never in the public repo or releases.
+3. advance.sp: accept the core's variable frame width and show 16:9 on the TV.
+Open decision for the user: pokeemerald only builds the English Emerald; the user plays the German Smaragd edition (save in Saves/GBA, backup in ../../Backups/2026-12-06_smaragd-before-eon-ticket). Options offered: English build first (test a copy of the German save), patch the German ROM directly (harder), or English then German.

@@ -438,12 +438,15 @@ impl Session {
                     let _ = crate::usb_audio::write_route(crate::hdmi::default_route());
                 }
             }
+            let tv = self.app.on_tv() && crate::hdmi::is_hdmi_route(route);
             if let Some(menu) = &mut self.app.bluetooth {
                 if menu.usb_devices != self.usb_monitor.devices {
                     menu.usb_devices = self.usb_monitor.devices.clone();
                     menu.selected = menu.selected.min(menu.rows().len().saturating_sub(1));
                 }
-                if selected && present {
+                // `bluetooth_state` above reports no headset as the local output: put back the
+                // output the sound really goes to, a USB device or the TV's speakers.
+                if (selected && present) || tv {
                     menu.observe_output(Some(route), true);
                 }
             }
