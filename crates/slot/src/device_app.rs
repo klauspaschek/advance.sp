@@ -103,6 +103,7 @@ pub fn run() {
     frontend.enable_boot_intro(&mut compositor);
     slot::boot_time::mark("bezel");
     let mut input = DeviceInput::open(&root);
+    slot::motion::MotionSensor::install(&root);
     let mut hotplug = slot::hdmi::Hotplug::default();
     let started = Instant::now();
     slot::boot_time::mark("input");

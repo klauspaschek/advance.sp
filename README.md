@@ -19,6 +19,7 @@
 | 🎧 **Headphones that behave**: their volume buttons and slot's stay in step, headphones that connect by themselves take the sound, and volume never jumps loud out of mute | ✅ Done |
 | 📺 **[HDMI out](#on-a-tv-hdmi)** through the RG SP's mini HDMI port: plug in a TV and the picture follows the cable, with the TV's sound, optional TV bezels and the shader off | ✅ Done, tested on an RG SP with a 1080p TV |
 | 🏅 **[RetroAchievements](RETROACHIEVEMENTS.md) for GB and GBC**, not only GBA, with a medal on the achievement progress pill | 🧪 Built and tested on the desktop; device test pending |
+| 🌀 **[Tilt and gyro games](TILT.md)** (Yoshi's Universal Gravitation, WarioWare: Twisted!, Kirby Tilt 'n' Tumble) with a XIAO nRF52840 Sense motion sensor on the USB-C port, set up once in **Gameplay → Tilt sensor** | 🧪 Built and tested on the desktop with the real sensor and Yoshi; device test pending |
 
 ### Menu changes from slot.sp
 
@@ -28,6 +29,7 @@
 - **Device code** can be **No code**: Wi-Fi and RetroAchievements credentials are then saved without a code and open by themselves, with no prompt at startup (anyone holding the SD card could read them). With a code, **Startup access → Ask when needed** no longer asks at startup, only when Network, Wi-Fi, achievements or sharing first need it.
 - **Sound** keeps volume, the output choice (speaker, wired, Bluetooth or USB headphones) and the disconnect options. Headphones are paired in the Bluetooth tile.
 - **Parental controls** (kid mode) are unchanged and now live in **General**.
+- **Gameplay** gains **Tilt sensor** while a [motion sensor](TILT.md) is plugged in (or a tilt game runs without one): it shows whether the sensor is found and sets up how it is mounted.
 
 ### Sound and startup changes
 
@@ -103,7 +105,7 @@ Coming from slot.sp, replacing `System` is all it takes. Games, saves, labels, w
 
 ## Everything else
 
-All of slot.sp's features and guides apply: [playing](PLAYING.md), [buttons & shortcuts](CONTROLS.md), [appearance](DISPLAY.md), [library & artwork](LIBRARY.md), [settings](SETTINGS.md), [sleep & power](POWER-OPTIONS.md), [RetroAchievements](RETROACHIEVEMENTS.md) and more in the [guide index](GUIDE.md). Where they describe pairing headphones in Sound or the Parental controls tile, see [menu changes](#menu-changes-from-slotsp) above.
+All of slot.sp's features and guides apply: [playing](PLAYING.md), [buttons & shortcuts](CONTROLS.md), [appearance](DISPLAY.md), [library & artwork](LIBRARY.md), [settings](SETTINGS.md), [sleep & power](POWER-OPTIONS.md), [RetroAchievements](RETROACHIEVEMENTS.md), [tilt and gyro games](TILT.md) and more in the [guide index](GUIDE.md). Where they describe pairing headphones in Sound or the Parental controls tile, see [menu changes](#menu-changes-from-slotsp) above.
 
 Built for the RG SP. Other handhelds slot.sp supports should run it too, but have not been tested.
 

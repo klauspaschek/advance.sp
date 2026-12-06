@@ -390,6 +390,8 @@ pub struct App {
     bluetooth_connected: bool,
     bluetooth_route: Option<String>,
     usb_active: bool,
+    /// The motion sensor was plugged in at the last look (for its toasts).
+    tilt_present: bool,
     disconnect_volume: u8,
     pause_on_disconnect: bool,
     bluetooth_probe: Option<std::sync::mpsc::Receiver<bool>>,
@@ -679,6 +681,7 @@ impl App {
             bluetooth_connected: false,
             bluetooth_route: None,
             usb_active: false,
+            tilt_present: false,
             disconnect_volume: 0,
             pause_on_disconnect: false,
             bluetooth_probe: None,
@@ -1291,6 +1294,9 @@ impl App {
         if !self.left_stick {
             hidden.push(QuickRow::LeftStick);
         }
+        if !tilt_row_shown() {
+            hidden.push(QuickRow::Tilt);
+        }
         if !self.state.turbo {
             hidden.extend([QuickRow::GameTurboA, QuickRow::GameTurboB]);
         }
@@ -1445,6 +1451,7 @@ impl App {
             QuickRow::GbShader => Some(shader_value(self.state.shader_gb)),
             QuickRow::GbcShader => Some(shader_value(self.state.shader_gbc)),
             QuickRow::Rumble => Some(QuickValue::flag(self.state.rumble)),
+            QuickRow::Tilt => Some(tilt_value()),
             QuickRow::LeftStick => Some(QuickValue::flag(self.state.left_stick_dpad)),
             QuickRow::AutoLoad => Some(QuickValue::flag(self.state.auto_load)),
             QuickRow::EjectSave => Some(QuickValue::flag(self.state.eject_save)),
@@ -1964,6 +1971,9 @@ impl App {
         }
         if !self.left_stick {
             hidden.push(QuickRow::LeftStick);
+        }
+        if !tilt_row_shown() {
+            hidden.push(QuickRow::Tilt);
         }
         if !self.state.turbo {
             hidden.extend([QuickRow::GameTurboA, QuickRow::GameTurboB]);
@@ -3693,7 +3703,7 @@ impl App {
             }
             QuickRow::ShutDown => self.hold_power(),
             QuickRow::LidClose | QuickRow::SleepTimeout | QuickRow::AutomaticTime => {}
-            QuickRow::ClockFormat | QuickRow::CarouselMotion | QuickRow::ShowTitles | QuickRow::FavoriteSort | QuickRow::PadLayout => self.change_setting(row, true),
+            QuickRow::ClockFormat | QuickRow::CarouselMotion | QuickRow::ShowTitles | QuickRow::FavoriteSort | QuickRow::PadLayout | QuickRow::Tilt => self.change_setting(row, true),
             QuickRow::ButtonTest => {
                 if let Some(root) = &self.root {
                     self.bluetooth = Some(crate::bluetooth::Manager::button_test(root.clone()));
@@ -4017,6 +4027,13 @@ impl App {
             QuickRow::EjectSave => s.eject_save = !s.eject_save,
             QuickRow::Turbo => s.turbo = !s.turbo,
             QuickRow::Rewind => s.rewind = !s.rewind,
+            // Not a stored setting: (re)measure how the sensor is mounted, or cancel that.
+            QuickRow::Tilt => {
+                if let Some(sensor) = crate::motion::MotionSensor::installed() {
+                    sensor.calibrate();
+                }
+                return;
+            }
             QuickRow::Theme => s.appearance = s.appearance.toggle(),
             QuickRow::ShellColour => s.shell_colour = s.shell_colour.resolved(s.appearance.light()).step(right),
             QuickRow::WallpaperTint => s.wallpaper_tint = s.wallpaper_tint.step(right),
@@ -4857,6 +4874,23 @@ impl App {
         if let Some(menu)=self.network.as_mut().filter(|m|!m.visible) { menu.startup(); }
     }
 
+    /// Says when a motion sensor for tilt games is plugged in or pulled out.
+    fn watch_tilt_sensor(&mut self) {
+        let Some(sensor) = crate::motion::MotionSensor::installed() else {
+            return;
+        };
+        let present = sensor.status() != crate::motion::MotionStatus::Missing;
+        if present == self.tilt_present {
+            return;
+        }
+        self.tilt_present = present;
+        if !self.shutting_down() {
+            let toast = if present { Toast::TiltConnected } else { Toast::TiltDisconnected };
+            let now = self.now();
+            self.hud.toast(toast, now);
+        }
+    }
+
     pub fn tick_ms(&mut self, now: Millis) {
         self.clock = self.clock.max(now as f64);
         self.timers();
@@ -4874,6 +4908,7 @@ impl App {
     }
 
     fn timers(&mut self) {
+        self.watch_tilt_sensor();
         // the lid stayed shut after the TV was unplugged: now it acts as set
         if self.lid_wait.is_some_and(|at| self.now() >= at) {
             self.lid_wait = None;
@@ -8571,5 +8606,25 @@ mod expressive_navigation_tests {
         assert!(draws.iter().any(|d|matches!(d,Draw::Part{tex,y,..} if *tex==second && *y==slot_ui::expressive::CARD_TOP)));
         app.update(1.0);draws.clear();app.draw(&mut draws);
         assert!(!draws.iter().any(|d|matches!(d,Draw::Part{tex,..} if *tex==second)));
+    }
+}
+
+/// The Tilt sensor row shows while a sensor is plugged in, or while the game reads tilt or
+/// rotation (then it says the sensor is missing).
+fn tilt_row_shown() -> bool {
+    crate::motion::MotionSensor::installed().is_some_and(|s| {
+        s.status() != crate::motion::MotionStatus::Missing || slot_retro::Motion::shared().wanted()
+    })
+}
+
+fn tilt_value() -> QuickValue {
+    use crate::motion::MotionStatus;
+    match crate::motion::MotionSensor::installed().map(|s| s.status()) {
+        None | Some(MotionStatus::Missing) => QuickValue::TiltMissing,
+        Some(MotionStatus::Unset) => QuickValue::TiltSetUp,
+        Some(MotionStatus::Ready) => QuickValue::TiltReady,
+        Some(MotionStatus::HoldLevel) => QuickValue::TiltHoldLevel,
+        Some(MotionStatus::TiltRight) => QuickValue::TiltRight,
+        Some(MotionStatus::Failed) => QuickValue::TiltFailed,
     }
 }

@@ -10,6 +10,7 @@ use libloading::Library;
 use crate::core::{AchievementLayout, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
 use crate::ffi::*;
 use crate::link::Link;
+use crate::motion::Motion;
 use crate::rumble::Rumble;
 
 const VIDEO_BYTES: usize = (GBA_W * GBA_H * 4) as usize;
@@ -72,6 +73,14 @@ unsafe extern "C" fn log_noop(_level: c_uint, _fmt: *const c_char) {}
 
 unsafe extern "C" fn set_rumble_state(port: c_uint, effect: c_uint, strength: u16) -> bool {
     with_host(|h| h.rumble.set(port, effect, strength)).unwrap_or(false)
+}
+
+unsafe extern "C" fn set_sensor_state(port: c_uint, action: c_uint, _rate: c_uint) -> bool {
+    Motion::shared().set_state(port, action)
+}
+
+unsafe extern "C" fn get_sensor_input(port: c_uint, id: c_uint) -> f32 {
+    Motion::shared().input(port, id)
 }
 
 unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
@@ -190,6 +199,15 @@ unsafe extern "C" fn environment(cmd: c_uint, data: *mut c_void) -> bool {
                 (*(data as *mut RumbleInterface)).set_rumble_state = set_rumble_state;
             })
             .is_some()
+        }
+        GET_SENSOR_INTERFACE => {
+            if data.is_null() {
+                return false;
+            }
+            let sensors = &mut *(data as *mut SensorInterface);
+            sensors.set_sensor_state = set_sensor_state;
+            sensors.get_sensor_input = get_sensor_input;
+            true
         }
         GET_LOG_INTERFACE => {
             if data.is_null() {
@@ -467,6 +485,7 @@ impl LibretroCore {
     }
 
     fn open_inner(dylib: &Path, system_dir: &Path, save_dir: &Path) -> Result<Self, CoreError> {
+        Motion::shared().forget_requests();
         let lib = unsafe { Library::new(dylib) }.map_err(|e| CoreError::Load(e.to_string()))?;
         let api = unsafe { Api::load(&lib) }?;
         let version = unsafe { (api.api_version)() };

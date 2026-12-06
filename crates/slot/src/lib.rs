@@ -47,6 +47,7 @@ pub mod link_screen;
 pub mod link_start;
 pub mod link_state;
 pub mod loading_mark;
+pub mod motion;
 pub mod panel_turn;
 pub mod pacing;
 pub mod persist;

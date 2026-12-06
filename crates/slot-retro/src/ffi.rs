@@ -17,6 +17,7 @@ pub const GET_LOG_INTERFACE: c_uint = 27;
 pub const GET_SAVE_DIRECTORY: c_uint = 31;
 pub const SET_AUDIO_BUFFER_STATUS_CALLBACK: c_uint = 62;
 pub const SET_NETPACKET_INTERFACE: c_uint = 78;
+pub const GET_SENSOR_INTERFACE: c_uint = 25 | 0x10000;
 
 pub const RUMBLE_STRONG: c_uint = 0;
 pub const RUMBLE_WEAK: c_uint = 1;
@@ -82,6 +83,16 @@ pub type SetRumbleStateFn = unsafe extern "C" fn(c_uint, c_uint, u16) -> bool;
 #[repr(C)]
 pub struct RumbleInterface {
     pub set_rumble_state: SetRumbleStateFn,
+}
+
+pub type SetSensorStateFn =
+    unsafe extern "C" fn(port: c_uint, action: c_uint, rate: c_uint) -> bool;
+pub type SensorGetInputFn = unsafe extern "C" fn(port: c_uint, id: c_uint) -> f32;
+
+#[repr(C)]
+pub struct SensorInterface {
+    pub set_sensor_state: SetSensorStateFn,
+    pub get_sensor_input: SensorGetInputFn,
 }
 
 pub type AudioBufferStatusFn =
