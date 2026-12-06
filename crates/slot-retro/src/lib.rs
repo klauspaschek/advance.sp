@@ -11,6 +11,7 @@ mod ffi;
 mod libretro;
 mod link;
 mod mock;
+mod motion;
 mod rumble;
 
 pub use core::{AchievementLayout, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
@@ -21,4 +22,5 @@ pub use ffi::{
 pub use libretro::LibretroCore;
 pub use link::{Link, LinkChannel, LoopbackLink};
 pub use mock::MockCore;
+pub use motion::{Motion, GBA_TILT_SCALE, GB_TILT_SCALE};
 pub use rumble::Rumble;
