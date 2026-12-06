@@ -8623,7 +8623,7 @@ fn tilt_value() -> QuickValue {
         None | Some(MotionStatus::Missing) => QuickValue::TiltMissing,
         Some(MotionStatus::Unset) => QuickValue::TiltSetUp,
         Some(MotionStatus::Ready) => QuickValue::TiltReady,
-        Some(MotionStatus::HoldLevel) => QuickValue::TiltHoldLevel,
+        Some(MotionStatus::HoldStill) => QuickValue::TiltHoldStill,
         Some(MotionStatus::TiltRight) => QuickValue::TiltRight,
         Some(MotionStatus::Failed) => QuickValue::TiltFailed,
     }

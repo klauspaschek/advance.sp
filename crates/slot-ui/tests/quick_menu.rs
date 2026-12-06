@@ -263,7 +263,7 @@ fn the_values_read_as_the_menu_prints_them() {
             "Warm 55%", "Warm 66%", "Warm 77%", "Warm 88%", "Warm 100%",
             "12-hour", "24-hour", "Classic", "Wheel",
             "Actual", "Stretch", "Fit", "Integer", "Mix", "Nintendo", "Xbox",
-            "Not found", "Set up", "Ready", "Hold level", "Tilt right", "Try again",
+            "Not found", "Set up", "Ready", "Hold still", "Tilt right", "Try again",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);
