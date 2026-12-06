@@ -338,3 +338,73 @@ fn a_lid_closed_well_after_the_cable_came_out_acts_at_once() {
     assert!(a.suspend_requested());
     assert!(!a.lid_waiting());
 }
+
+/// Records when the session closes and reopens the output, against the platform's suspends.
+struct ParkingSink {
+    ring: Arc<slot::audio::Ring>,
+    suspends: Arc<Mutex<Vec<Option<Duration>>>>,
+    parks: Arc<Mutex<Vec<(bool, usize)>>>,
+}
+impl slot::audio::AudioSink for ParkingSink {
+    fn open(&mut self, sample_rate: u32) -> Result<(), slot::audio::AudioError> {
+        self.ring.reopen(sample_rate);
+        Ok(())
+    }
+    fn ring(&self) -> Arc<slot::audio::Ring> {
+        self.ring.clone()
+    }
+    fn park(&self, parked: bool) {
+        let suspends = self.suspends.lock().unwrap().len();
+        self.parks.lock().unwrap().push((parked, suspends));
+    }
+}
+
+// BaseOS switches the speaker path on when a stream opens: one left open through deep sleep
+// wakes silent, so the output is closed just before the system sleeps and free to open after.
+#[test]
+fn deep_sleep_closes_the_audio_output_until_after_wake() {
+    use slot::session::Session;
+    let (d, _, calls) = setup(false, 0);
+    let parks = Arc::new(Mutex::new(Vec::new()));
+    let sink = ParkingSink {
+        ring: Arc::new(slot::audio::Ring::new(0)),
+        suspends: calls.clone(),
+        parks: parks.clone(),
+    };
+    let mut session = Session::boot_with(d.path().to_path_buf(), Box::new(sink));
+    session.app_mut().set_power(Power::new(
+        Box::new(SleepPlatform {
+            root: d.path().into(),
+            calls: calls.clone(),
+            expired: false,
+        }),
+        Duration::from_secs(180),
+    ));
+    session.update(0.1);
+    assert!(parks.lock().unwrap().is_empty(), "closed without sleeping");
+    session.app_mut().apply(Action::LidClose);
+    session.update(0.1);
+    assert_eq!(calls.lock().unwrap().len(), 1);
+    assert_eq!(
+        *parks.lock().unwrap(),
+        vec![(true, 0), (false, 1)],
+        "closed before the suspend, reopened after it"
+    );
+}
+
+#[test]
+fn a_deferred_deep_sleep_leaves_the_audio_output_alone() {
+    let (_d, mut a, calls) = setup(false, 0);
+    a.open_studio();
+    let editor = a.studio.as_mut().unwrap();
+    editor.model.shell = Some(slot_store::ShellChoice {
+        outline: slot_store::Outline::Auto,
+        colour: [12, 34, 56],
+        finish: slot_store::ShellFinish::Clear,
+    });
+    a.apply(Action::LidClose);
+    assert!(a.suspend_requested());
+    assert!(!a.suspend_ready(), "the editor is still saving");
+    a.suspend_if_requested();
+    assert!(calls.lock().unwrap().is_empty());
+}

@@ -22,6 +22,12 @@ const PERIOD_FRAMES: usize = 512;
 
 const RELEASE_AFTER: Duration = Duration::from_secs(3);
 
+/// How long `park` waits for the output thread to close the device.
+const PARK_WAIT: Duration = Duration::from_millis(500);
+
+/// `snd_pcm_writei` on a stream the system suspended.
+const ESTRPIPE: i64 = 86;
+
 pub fn requested_device() -> Option<String> {
     let path =
         std::env::var_os("SLOT_AUDIO_ROUTE").unwrap_or_else(|| "/run/advance-audio-device".into());
@@ -155,7 +161,15 @@ impl Alsa {
 pub struct AlsaSink {
     ring: Arc<Ring>,
     held: Arc<AtomicBool>,
+    park: Arc<Park>,
     device: Option<Device>,
+}
+
+/// Asked by the app before deep sleep, answered by the output thread.
+#[derive(Default)]
+struct Park {
+    wanted: AtomicBool,
+    closed: AtomicBool,
 }
 
 struct Device {
@@ -168,6 +182,7 @@ impl AlsaSink {
         AlsaSink {
             ring: Arc::new(Ring::new(0)),
             held: Arc::new(AtomicBool::new(false)),
+            park: Arc::new(Park::default()),
             device: None,
         }
     }
@@ -199,13 +214,14 @@ impl AudioSink for AlsaSink {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
         let held = self.held.clone();
+        let park = self.park.clone();
         let (ready_tx, ready_rx) = mpsc::channel();
         let join = std::thread::Builder::new()
             .name("advance-audio".into())
             .spawn(move || match play(&ring, sample_rate) {
                 Ok(mut device) => {
                     let _ = ready_tx.send(Ok(()));
-                    device.run(&ring, &flag, &held);
+                    device.run(&ring, &flag, &held, &park);
                 }
                 Err(e) => {
                     let _ = ready_tx.send(Err(e));
@@ -230,6 +246,22 @@ impl AudioSink for AlsaSink {
 
     fn hold_open(&self, held: bool) {
         self.held.store(held, Ordering::Relaxed);
+    }
+
+    // BaseOS's default PCM switches the speaker and line-out path on when a stream opens and
+    // back when it closes. A stream left open through deep sleep wakes with the codec's path
+    // off (a pop, then silence) and the switches locked by the open stream, so close it first
+    // and open a fresh one afterwards.
+    fn park(&self, parked: bool) {
+        self.park.closed.store(false, Ordering::Release);
+        self.park.wanted.store(parked, Ordering::Release);
+        if !parked || self.device.is_none() {
+            return;
+        }
+        let until = Instant::now() + PARK_WAIT;
+        while !self.park.closed.load(Ordering::Acquire) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(2));
+        }
     }
 
     fn shutdown(&mut self) {
@@ -272,7 +304,7 @@ fn play(ring: &Arc<Ring>, sample_rate: u32) -> Result<Playback, AudioError> {
 }
 
 impl Playback {
-    fn run(&mut self, ring: &Ring, stop: &AtomicBool, held: &AtomicBool) {
+    fn run(&mut self, ring: &Ring, stop: &AtomicBool, held: &AtomicBool, park: &Park) {
         let mut buf = vec![0i16; PERIOD_FRAMES * CHANNELS as usize];
         let span = Duration::from_secs_f64(PERIOD_FRAMES as f64 / self.rate as f64);
         let mut silence = Silence::quiet(RELEASE_AFTER);
@@ -297,6 +329,15 @@ impl Playback {
             }
             ring.fill(&mut buf);
             let hold = silence.hear(&buf, span) || ring.warm();
+            if park.wanted.load(Ordering::Acquire) {
+                if self.pcm.is_some() {
+                    self.release();
+                    eprintln!("advance: audio closed for sleep");
+                }
+                park.closed.store(true, Ordering::Release);
+                std::thread::sleep(pace.wait(Instant::now()));
+                continue;
+            }
             match (self.pcm, hold) {
                 (Some(_), false) if !held.load(Ordering::Relaxed) => {
                     self.release();
@@ -356,6 +397,11 @@ impl Playback {
                     (PERIOD_FRAMES - written) as u64,
                 )
             };
+            if frames == -ESTRPIPE {
+                // Suspended under us: resuming keeps the codec's path off, a new stream does not.
+                eprintln!("advance: audio was suspended, reopening");
+                return false;
+            }
             if frames <= 0 {
                 stalled += 1;
                 if stalled >= 5 {

@@ -26,6 +26,9 @@ pub trait AudioSink: Send {
     fn open(&mut self, sample_rate: u32) -> Result<(), AudioError>;
     fn ring(&self) -> Arc<Ring>;
     fn hold_open(&self, _held: bool) {}
+    /// Close the output device (and keep it closed) before the system sleeps; `false` lets it
+    /// open again. Returns once the device is closed, or after a short wait.
+    fn park(&self, _parked: bool) {}
     fn shutdown(&mut self) {
         self.hold_open(false);
         self.ring().set_warm(false);

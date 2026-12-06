@@ -564,7 +564,16 @@ impl Session {
             let ring = self.sink.ring();
             let was_muted = ring.muted();
             ring.set_muted(true);
+            // Only when it will sleep now: a deferred sleep must not close and reopen the
+            // speaker on every frame.
+            let parked = self.app.suspend_ready();
+            if parked {
+                self.sink.park(true);
+            }
             self.app.suspend_if_requested();
+            if parked {
+                self.sink.park(false);
+            }
             ring.set_muted(was_muted);
             self.pad.clear();
             self.gestures = Gestures::new();
